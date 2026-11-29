@@ -1,26 +1,37 @@
+const config = require('./config/config');
+const logger = require('./config/logger');
 const app = require('./app');
 const prisma = require('../prisma/client');
 
 let server;
-let port = 3000;
+let isShuttingDown = false;
 
 async function startServer() {
   try {
     await prisma.$connect();
 
-    console.log('Connected to Database');
+    logger.info('Connected to Database');
 
-    server = app.listen(port, () => {
-      console.log(`Listening to port ${port}`);
+    server = app.listen(config.port, () => {
+      logger.info(`Listening to port ${config.port}`);
     });
   } catch (error) {
-    console.error('Failed to start server:', error);
-    await prisma.$disconnect();
+    logger.error(`Failed to start server: ${error.stack || error.message}`);
+
+    try {
+      await prisma.$disconnect();
+    } catch (disconnectError) {
+      logger.error(`Failed to disconnect Prisma: ${disconnectError.stack || disconnectError.message}`);
+    }
+
     process.exitCode = 1;
   }
 }
 
 const exitHandler = async (exitCode = 1) => {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+
   try {
     if (server) {
       await new Promise((resolve, reject) => {
@@ -30,14 +41,14 @@ const exitHandler = async (exitCode = 1) => {
         });
       });
 
-      console.log('Server closed');
+      logger.info('Server closed');
       server = undefined;
     }
 
     await prisma.$disconnect();
-    console.log('Prisma disconnected');
+    logger.info('Prisma disconnected');
   } catch (error) {
-    console.error('Shutdown error:', error);
+    logger.error(`Shutdown error: ${error.stack || error.message}`);
     process.exitCode = 1;
     return;
   }
@@ -46,7 +57,7 @@ const exitHandler = async (exitCode = 1) => {
 };
 
 const unexpectedErrorHandler = async (error) => {
-  console.log(error);
+  logger.error(error);
   await exitHandler(1);
 };
 

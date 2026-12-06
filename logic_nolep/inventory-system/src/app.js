@@ -5,6 +5,9 @@ const morgan = require('./config/morgan');
 const { errorConverter, errorHandler } = require('./middlewares/error');
 const ApiError = require('./utils/ApiError');
 const { status } = require('http-status');
+const helmet = require('helmet');
+const compression = require('compression');
+const cors = require('cors');
 
 const app = express();
 
@@ -13,9 +16,14 @@ if (config.env !== 'test') {
   app.use(morgan.errorHandler);
 }
 
-app.use(express.json());
+app.use(helmet());
 
+app.use(cors());
+
+app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+app.use(compression());
 
 app.get('/', (req, res) => {
   res.send('hello world');
